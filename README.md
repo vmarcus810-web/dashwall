@@ -20,6 +20,7 @@
 - **Uma janela por monitor**: detecta os monitores do Windows e abre uma janela em tela cheia em cada um, com o dashboard escolhido. Funciona com resoluções e escalas diferentes.
 - **Atualização automática** dos dashboards em intervalo configurável.
 - **Zoom por dashboard**, para encaixar o relatório na tela.
+- **Vídeos**: além de páginas web, qualquer área pode exibir um vídeo (MP4 H.264, WMV...) em tela cheia, sem player, com loop, velocidade (25 a 400%) e som configuráveis. Caminhos relativos são resolvidos a partir da pasta do executável.
 - Tudo configurado por um formulário; a configuração fica em `videowallsettings.json`.
 
 ## Como usar

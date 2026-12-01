@@ -3,15 +3,55 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace VideoWall3x2
 {
+    [JsonConverter(typeof(JsonStringEnumConverter<ContentType>))]
+    public enum ContentType
+    {
+        Web,
+        Video
+    }
+
     public class DashboardConfig
     {
         public string Name { get; set; } = string.Empty;
+
+        // Web: URL da página. Video: caminho do arquivo (absoluto ou
+        // relativo à pasta do executável) ou URL http(s).
         public string Url { get; set; } = string.Empty;
+
         public bool Enabled { get; set; } = true;
+        public ContentType Type { get; set; } = ContentType.Web;
+
+        // Só para Web
         public int Zoom { get; set; } = 100;
+
+        // Só para Video
+        public bool Loop { get; set; } = true;
+        public int Speed { get; set; } = 100;   // % da velocidade normal
+        public bool Muted { get; set; } = true;
+
+        /// <summary>
+        /// Converte Url em Uri, resolvendo caminhos relativos de vídeo
+        /// a partir da pasta do executável.
+        /// </summary>
+        public Uri? ResolveUri()
+        {
+            if (Type == ContentType.Video &&
+                !Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                !Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                string path = Path.IsPathRooted(Url)
+                    ? Url
+                    : Path.Combine(AppContext.BaseDirectory, Url);
+
+                return File.Exists(path) ? new Uri(path) : null;
+            }
+
+            return Uri.TryCreate(Url, UriKind.Absolute, out var uri) ? uri : null;
+        }
     }
 
     /// <summary>

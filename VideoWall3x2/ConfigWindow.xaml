@@ -1,4 +1,4 @@
-<Window x:Class="VideoWall.ConfigWindow"
+﻿<Window x:Class="VideoWall.ConfigWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="VideoWall - Configuração"
@@ -74,18 +74,22 @@
 
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="3*" />
                 <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="2*" />
             </Grid.ColumnDefinitions>
 
             <!-- Dashboards -->
             <Border Grid.Column="0" Style="{StaticResource Card}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" Text="Dashboards" />
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource CardTitle}" Text="Dashboards e vídeos" />
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,-6,0,10"
+                               Text="Zoom vale para Web. Loop, velocidade (25 a 400%) e mudo valem para Vídeo." />
 
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
                         <Button Content="+ Adicionar" MinWidth="110" Click="AddDashboard_Click" />
+                        <Button Content="+ Vídeo..." MinWidth="110" Margin="8,0,0,0"
+                                Click="AddVideo_Click" />
                         <Button Content="Remover" MinWidth="110" Margin="8,0,0,0"
                                 Click="RemoveDashboard_Click" />
                     </StackPanel>
@@ -100,9 +104,14 @@
                               RowEditEnding="DashGrid_RowEditEnding">
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn Header="Ativo" Binding="{Binding Enabled}" />
-                            <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="130" />
+                            <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="120" />
+                            <DataGridComboBoxColumn x:Name="TypeColumn" Header="Tipo"
+                                                    SelectedItemBinding="{Binding Type}" />
+                            <DataGridTextColumn Header="URL / arquivo" Binding="{Binding Url}" Width="*" MinWidth="180" />
                             <DataGridTextColumn Header="Zoom %" Binding="{Binding Zoom}" />
-                            <DataGridTextColumn Header="URL" Binding="{Binding Url}" Width="*" />
+                            <DataGridCheckBoxColumn Header="Loop" Binding="{Binding Loop}" />
+                            <DataGridTextColumn Header="Veloc. %" Binding="{Binding Speed}" />
+                            <DataGridCheckBoxColumn Header="Mudo" Binding="{Binding Muted}" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

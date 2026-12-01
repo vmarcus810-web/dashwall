@@ -19,6 +19,8 @@ namespace VideoWall
 
         private readonly List<WebView2> _browsers = new();
 
+        private readonly List<MediaElement> _videos = new();
+
         private readonly VideoWallSettings _settings;
 
         // Monitor que a janela deve preencher (modo janela por monitor)
@@ -72,10 +74,19 @@ namespace VideoWall
         {
             _refreshTimer?.Stop();
 
+            ReleaseContent();
+        }
+
+        private void ReleaseContent()
+        {
             foreach (var browser in _browsers)
                 browser.Dispose();
 
+            foreach (var video in _videos)
+                video.Close();
+
             _browsers.Clear();
+            _videos.Clear();
         }
 
         private void ApplyWindowBounds()
@@ -101,10 +112,7 @@ namespace VideoWall
 
         private async Task BuildWall()
         {
-            foreach (var browser in _browsers)
-                browser.Dispose();
-
-            _browsers.Clear();
+            ReleaseContent();
             WallGrid.Children.Clear();
             WallGrid.RowDefinitions.Clear();
             WallGrid.ColumnDefinitions.Clear();
@@ -135,13 +143,13 @@ namespace VideoWall
 
                 if (dashboard == null)
                 {
-                    border.Child = new TextBlock
-                    {
-                        Text = "Sem dashboard (Esc para configurar)",
-                        Foreground = Brushes.DimGray,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center
-                    };
+                    border.Child = Message("Sem dashboard (Esc para configurar)");
+                    continue;
+                }
+
+                if (dashboard.Type == ContentType.Video)
+                {
+                    border.Child = CreateVideo(border, dashboard);
                     continue;
                 }
 
@@ -151,6 +159,62 @@ namespace VideoWall
 
                 await InitializeBrowser(browser, dashboard);
             }
+        }
+
+        /// <summary>
+        /// Player nativo sem controles: tela cheia na área, com loop,
+        /// velocidade e som configuráveis.
+        /// </summary>
+        private UIElement CreateVideo(Border host, DashboardConfig config)
+        {
+            var uri = config.ResolveUri();
+
+            if (uri == null)
+                return Message($"Vídeo não encontrado: {config.Url}");
+
+            var media = new MediaElement
+            {
+                Source = uri,
+                LoadedBehavior = MediaState.Manual,
+                UnloadedBehavior = MediaState.Close,
+                Stretch = Stretch.Uniform,
+                IsMuted = config.Muted
+            };
+
+            double speed = Math.Clamp(config.Speed, 25, 400) / 100.0;
+
+            // SpeedRatio só tem efeito depois que a mídia abre
+            media.MediaOpened += (_, _) => media.SpeedRatio = speed;
+
+            media.MediaEnded += (_, _) =>
+            {
+                if (!config.Loop)
+                    return;
+
+                media.Position = TimeSpan.Zero;
+                media.Play();
+                media.SpeedRatio = speed;
+            };
+
+            media.MediaFailed += (_, e) =>
+                host.Child = Message($"Erro no vídeo: {e.ErrorException?.Message}");
+
+            _videos.Add(media);
+            media.Play();
+
+            return media;
+        }
+
+        private static TextBlock Message(string text)
+        {
+            return new TextBlock
+            {
+                Text = text,
+                Foreground = Brushes.DimGray,
+                TextWrapping = TextWrapping.Wrap,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
         }
 
         private async Task InitializeBrowser(

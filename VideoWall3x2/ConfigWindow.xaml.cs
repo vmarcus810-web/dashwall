@@ -37,6 +37,7 @@ namespace VideoWall
 
             _dashboards = new ObservableCollection<DashboardConfig>(_settings.Dashboards);
             DashGrid.ItemsSource = _dashboards;
+            TypeColumn.ItemsSource = Enum.GetValues<ContentType>();
 
             for (int i = 1; i <= VideoWallSettings.MaxSize; i++)
             {
@@ -401,6 +402,44 @@ namespace VideoWall
             DashGrid.ScrollIntoView(dashboard);
         }
 
+        private void AddVideo_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Escolher vídeo",
+                Filter = "Vídeos|*.mp4;*.wmv;*.avi;*.mov;*.mkv;*.m4v|Todos os arquivos|*.*"
+            };
+
+            if (dialog.ShowDialog(this) != true)
+                return;
+
+            // Vídeo dentro da pasta do executável vira caminho relativo,
+            // para a pasta poder ser copiada para outro PC
+            string path = dialog.FileName;
+            string baseDir = AppContext.BaseDirectory;
+
+            if (path.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase))
+                path = path[baseDir.Length..];
+
+            string name = System.IO.Path.GetFileNameWithoutExtension(dialog.FileName);
+
+            while (_dashboards.Any(d => d.Name == name))
+                name += " (2)";
+
+            var video = new DashboardConfig
+            {
+                Name = name,
+                Url = path,
+                Type = ContentType.Video
+            };
+
+            _dashboards.Add(video);
+            DashGrid.SelectedItem = video;
+            DashGrid.ScrollIntoView(video);
+            RenderPreview();
+            RenderMonitors();
+        }
+
         private void RemoveDashboard_Click(object sender, RoutedEventArgs e)
         {
             if (DashGrid.SelectedItem is not DashboardConfig dashboard)
@@ -557,11 +596,13 @@ namespace VideoWall
             }
 
             var invalid = _dashboards.FirstOrDefault(
-                d => !Uri.TryCreate(d.Url, UriKind.Absolute, out _));
+                d => d.Enabled && d.ResolveUri() == null);
 
             if (invalid != null)
             {
-                Warn($"URL inválida no dashboard \"{invalid.Name}\".");
+                Warn(invalid.Type == ContentType.Video
+                    ? $"Arquivo de vídeo não encontrado em \"{invalid.Name}\"."
+                    : $"URL inválida no dashboard \"{invalid.Name}\".");
                 return false;
             }
 
