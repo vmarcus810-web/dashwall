@@ -24,6 +24,13 @@ namespace VideoWall
 
         private List<MonitorInfo> _monitors = new();
 
+        // Grade em edição: a parede (modo grade) ou o monitor selecionado
+        private IGridLayout _grid;
+
+        private MonitorAssignment? _currentMonitor;
+
+        private bool _syncing;
+
         public VideoWallSettings Result => _settings;
 
         public ConfigWindow(VideoWallSettings current)
@@ -45,8 +52,7 @@ namespace VideoWall
                 ColsBox.Items.Add(i);
             }
 
-            RowsBox.SelectedItem = _settings.Rows;
-            ColsBox.SelectedItem = _settings.Columns;
+            _grid = _settings;
             RefreshBox.Text = _settings.RefreshMinutes.ToString();
             SpanBox.IsChecked = _settings.SpanAllMonitors;
 
@@ -55,28 +61,28 @@ namespace VideoWall
 
             _loading = false;
 
-            RenderPreview();
             DetectMonitors();
+            SelectGrid();
         }
 
         // ---------- Grade ----------
 
         private void GridSize_Changed(object sender, SelectionChangedEventArgs e)
         {
-            if (_loading || RowsBox.SelectedItem is not int rows ||
+            if (_syncing || RowsBox.SelectedItem is not int rows ||
                 ColsBox.SelectedItem is not int cols)
                 return;
 
-            var old = _settings.Tiles;
+            var old = _grid.Tiles;
 
-            _settings.Rows = rows;
-            _settings.Columns = cols;
-            _settings.Tiles = new List<WallTile>();
+            _grid.Rows = rows;
+            _grid.Columns = cols;
+            _grid.Tiles = new List<WallTile>();
 
             // Mantém o dashboard de cada célula que já existia
             for (int r = 0; r < rows; r++)
                 for (int c = 0; c < cols; c++)
-                    _settings.Tiles.Add(new WallTile
+                    _grid.Tiles.Add(new WallTile
                     {
                         Row = r,
                         Column = c,
@@ -90,18 +96,18 @@ namespace VideoWall
 
         private void MergeAll_Click(object sender, RoutedEventArgs e)
         {
-            string dashboard = _settings.Tiles
+            string dashboard = _grid.Tiles
                 .Select(t => t.Dashboard)
                 .FirstOrDefault(d => d.Length > 0)
                 ?? _dashboards.FirstOrDefault(d => d.Enabled)?.Name
                 ?? string.Empty;
 
-            _settings.Tiles = new List<WallTile>
+            _grid.Tiles = new List<WallTile>
             {
                 new()
                 {
-                    RowSpan = _settings.Rows,
-                    ColumnSpan = _settings.Columns,
+                    RowSpan = _grid.Rows,
+                    ColumnSpan = _grid.Columns,
                     Dashboard = dashboard
                 }
             };
@@ -114,15 +120,15 @@ namespace VideoWall
         {
             var enabled = _dashboards.Where(d => d.Enabled).ToList();
 
-            _settings.Tiles = new List<WallTile>();
+            _grid.Tiles = new List<WallTile>();
 
-            for (int r = 0; r < _settings.Rows; r++)
+            for (int r = 0; r < _grid.Rows; r++)
             {
-                for (int c = 0; c < _settings.Columns; c++)
+                for (int c = 0; c < _grid.Columns; c++)
                 {
-                    int i = r * _settings.Columns + c;
+                    int i = r * _grid.Columns + c;
 
-                    _settings.Tiles.Add(new WallTile
+                    _grid.Tiles.Add(new WallTile
                     {
                         Row = r,
                         Column = c,
@@ -170,8 +176,8 @@ namespace VideoWall
                     .FirstOrDefault(d => d.Length > 0) ?? string.Empty
             };
 
-            _settings.Tiles.RemoveAll(_selected.Contains);
-            _settings.Tiles.Add(merged);
+            _grid.Tiles.RemoveAll(_selected.Contains);
+            _grid.Tiles.Add(merged);
 
             _selected.Clear();
             RenderPreview();
@@ -187,11 +193,11 @@ namespace VideoWall
 
             foreach (var tile in _selected)
             {
-                _settings.Tiles.Remove(tile);
+                _grid.Tiles.Remove(tile);
 
                 for (int r = tile.Row; r < tile.Row + tile.RowSpan; r++)
                     for (int c = tile.Column; c < tile.Column + tile.ColumnSpan; c++)
-                        _settings.Tiles.Add(new WallTile
+                        _grid.Tiles.Add(new WallTile
                         {
                             Row = r,
                             Column = c,
@@ -211,13 +217,13 @@ namespace VideoWall
             PreviewGrid.RowDefinitions.Clear();
             PreviewGrid.ColumnDefinitions.Clear();
 
-            for (int r = 0; r < _settings.Rows; r++)
+            for (int r = 0; r < _grid.Rows; r++)
                 PreviewGrid.RowDefinitions.Add(new RowDefinition());
 
-            for (int c = 0; c < _settings.Columns; c++)
+            for (int c = 0; c < _grid.Columns; c++)
                 PreviewGrid.ColumnDefinitions.Add(new ColumnDefinition());
 
-            foreach (var tile in _settings.Tiles)
+            foreach (var tile in _grid.Tiles)
             {
                 var combo = new ComboBox
                 {
@@ -241,7 +247,7 @@ namespace VideoWall
                 };
 
                 string span = tile.RowSpan * tile.ColumnSpan > 1
-                    ? $"  ({tile.RowSpan}x{tile.ColumnSpan} monitores)"
+                    ? $"  ({tile.RowSpan}x{tile.ColumnSpan} telas)"
                     : string.Empty;
 
                 var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -304,12 +310,51 @@ namespace VideoWall
             bool perMonitor = MonitorModeRadio.IsChecked == true;
 
             MonitorPanel.Visibility = perMonitor ? Visibility.Visible : Visibility.Collapsed;
-            GridPanel.Visibility = perMonitor ? Visibility.Collapsed : Visibility.Visible;
+            SpanBox.IsEnabled = !perMonitor;
+
+            if (!_loading)
+                SelectGrid();
+        }
+
+        /// <summary>
+        /// Aponta o editor de grade para a parede ou para o monitor atual.
+        /// </summary>
+        private void SelectGrid()
+        {
+            bool perMonitor = MonitorModeRadio.IsChecked == true;
+
+            if (perMonitor)
+            {
+                if (_currentMonitor == null && _monitors.Count > 0)
+                    _currentMonitor = GetAssignment(_monitors[0]);
+
+                _grid = _currentMonitor ?? (IGridLayout)_settings;
+
+                int index = _monitors.FindIndex(m => m.DeviceName == _currentMonitor?.DeviceName);
+                GridTitle.Text = index >= 0
+                    ? $"Monitor {index + 1}:"
+                    : "Nenhum monitor selecionado";
+            }
+            else
+            {
+                _grid = _settings;
+                GridTitle.Text = "Parede:";
+            }
+
+            _syncing = true;
+            RowsBox.SelectedItem = _grid.Rows;
+            ColsBox.SelectedItem = _grid.Columns;
+            _syncing = false;
+
+            _selected.Clear();
+            RenderPreview();
+            RenderMonitors();
         }
 
         private void DetectMonitors_Click(object sender, RoutedEventArgs e)
         {
             DetectMonitors();
+            SelectGrid();
         }
 
         private void DetectMonitors()
@@ -325,11 +370,16 @@ namespace VideoWall
                     _settings.Monitors.Add(new MonitorAssignment
                     {
                         DeviceName = _monitors[i].DeviceName,
-                        Dashboard = i < enabled.Count ? enabled[i].Name : string.Empty
+                        Tiles = new List<WallTile>
+                        {
+                            new() { Dashboard = i < enabled.Count ? enabled[i].Name : string.Empty }
+                        }
                     });
             }
 
-            RenderMonitors();
+            if (_currentMonitor != null &&
+                !_monitors.Any(m => m.DeviceName == _currentMonitor.DeviceName))
+                _currentMonitor = null;
         }
 
         private void RenderMonitors()
@@ -340,38 +390,42 @@ namespace VideoWall
             {
                 var monitor = _monitors[i];
                 var assignment = GetAssignment(monitor);
+                bool current = assignment == _currentMonitor;
 
-                var combo = new ComboBox
+                string content = assignment.Tiles.Count == 1
+                    ? (assignment.Tiles[0].Dashboard.Length > 0 ? assignment.Tiles[0].Dashboard : "(vazio)")
+                    : $"grade {assignment.Rows}×{assignment.Columns}, {assignment.Tiles.Count} áreas";
+
+                var text = new TextBlock
                 {
-                    ItemsSource = DashboardNames(),
-                    SelectedItem = assignment.Dashboard,
-                    Width = 200
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal
+                };
+                text.Inlines.Add(new System.Windows.Documents.Run($"Monitor {i + 1}: {monitor}  "));
+                text.Inlines.Add(new System.Windows.Documents.Run(content) { Foreground = Brushes.Gray });
+
+                var item = new Border
+                {
+                    Margin = new Thickness(0, 0, 0, 4),
+                    Padding = new Thickness(10, 6, 10, 6),
+                    CornerRadius = new CornerRadius(6),
+                    BorderThickness = new Thickness(current ? 2 : 1),
+                    BorderBrush = new SolidColorBrush(
+                        current ? Color.FromRgb(0x22, 0xD3, 0xEE) : Color.FromRgb(0x33, 0x41, 0x55)),
+                    Background = current
+                        ? new SolidColorBrush(Color.FromRgb(0x0E, 0x3A, 0x47))
+                        : Brushes.Transparent,
+                    Child = text,
+                    Cursor = System.Windows.Input.Cursors.Hand
                 };
 
-                combo.DropDownOpened += (_, _) =>
+                item.MouseLeftButtonDown += (_, _) =>
                 {
-                    string current = assignment.Dashboard;
-                    combo.ItemsSource = DashboardNames();
-                    combo.SelectedItem = current;
+                    _currentMonitor = assignment;
+                    SelectGrid();
                 };
 
-                combo.SelectionChanged += (_, _) =>
-                {
-                    if (combo.SelectedItem is string name)
-                        assignment.Dashboard = name;
-                };
-
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-                DockPanel.SetDock(combo, Dock.Right);
-                row.Children.Add(combo);
-                row.Children.Add(new TextBlock
-                {
-                    Text = $"Monitor {i + 1}: {monitor}",
-                    VerticalAlignment = VerticalAlignment.Center,
-                    TextTrimming = TextTrimming.CharacterEllipsis
-                });
-
-                MonitorList.Children.Add(row);
+                MonitorList.Children.Add(item);
             }
 
             if (_monitors.Count == 0)
@@ -386,6 +440,7 @@ namespace VideoWall
             if (assignment == null)
             {
                 assignment = new MonitorAssignment { DeviceName = monitor.DeviceName };
+                VideoWallSettings.NormalizeGrid(assignment, null);
                 _settings.Monitors.Add(assignment);
             }
 
@@ -447,11 +502,8 @@ namespace VideoWall
 
             _dashboards.Remove(dashboard);
 
-            foreach (var tile in _settings.Tiles.Where(t => t.Dashboard == dashboard.Name))
+            foreach (var tile in _settings.AllTiles().Where(t => t.Dashboard == dashboard.Name))
                 tile.Dashboard = string.Empty;
-
-            foreach (var m in _settings.Monitors.Where(m => m.Dashboard == dashboard.Name))
-                m.Dashboard = string.Empty;
 
             RenderPreview();
             RenderMonitors();
@@ -475,11 +527,8 @@ namespace VideoWall
             {
                 if (oldName != null && oldName != dashboard.Name)
                 {
-                    foreach (var tile in _settings.Tiles.Where(t => t.Dashboard == oldName))
+                    foreach (var tile in _settings.AllTiles().Where(t => t.Dashboard == oldName))
                         tile.Dashboard = dashboard.Name;
-
-                    foreach (var m in _settings.Monitors.Where(m => m.Dashboard == oldName))
-                        m.Dashboard = dashboard.Name;
                 }
 
                 RenderPreview();
@@ -518,14 +567,12 @@ namespace VideoWall
             {
                 foreach (var monitor in MonitorService.GetMonitors())
                 {
-                    // Cada janela é uma grade 1x1 com o dashboard do monitor
+                    // Cada janela usa a grade do próprio monitor
+                    var assignment = GetAssignment(monitor);
                     var settings = ConfigService.Clone(_settings);
-                    settings.Rows = 1;
-                    settings.Columns = 1;
-                    settings.Tiles = new List<WallTile>
-                    {
-                        new() { Dashboard = GetAssignment(monitor).Dashboard }
-                    };
+                    settings.Rows = assignment.Rows;
+                    settings.Columns = assignment.Columns;
+                    settings.Tiles = assignment.Tiles;
 
                     walls.Add(new MainWindow(settings, monitor));
                 }

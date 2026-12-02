@@ -18,6 +18,7 @@
 - **Grade configurável**: defina quantos monitores a parede tem (linhas × colunas, até 8×8).
 - **Mesclar e separar**: um dashboard pode ocupar um monitor, uma linha inteira ou a parede toda.
 - **Uma janela por monitor**: detecta os monitores do Windows e abre uma janela em tela cheia em cada um, com o dashboard escolhido. Funciona com resoluções e escalas diferentes.
+- **Grade dentro de cada monitor**: no modo por monitor, cada monitor tem a própria grade. Ex.: 6 TVs em 3 saídas, com 4 TVs num splitter (grade 2×2) e duas TVs individuais (1×1).
 - **Atualização automática** dos dashboards em intervalo configurável.
 - **Zoom por dashboard**, para encaixar o relatório na tela.
 - **Vídeos**: além de páginas web, qualquer área pode exibir um vídeo (MP4 H.264, WMV...) em tela cheia, sem player, com loop, velocidade (25 a 400%) e som configuráveis. Caminhos relativos são resolvidos a partir da pasta do executável.
@@ -31,7 +32,7 @@
    (`https://app.powerbi.com/reportEmbed?...&autoAuth=true`).
 4. Escolha o layout:
    - **Grade (uma janela)**: monte a grade, selecione células e use *Mesclar seleção* para estender um dashboard.
-   - **Uma janela por monitor**: escolha um dashboard para cada monitor detectado.
+   - **Uma janela por monitor**: clique em cada monitor detectado e monte a grade dele (1×1 para um dashboard só, ou divida quando o monitor alimenta várias TVs).
 5. Clique em **▶ Iniciar Video Wall**.
 
 No video wall, **Esc** ou **F2** volta para o formulário.

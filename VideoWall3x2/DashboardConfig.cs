@@ -67,15 +67,35 @@ namespace VideoWall3x2
     }
 
     /// <summary>
-    /// Dashboard exibido em um monitor físico (modo janela por monitor).
+    /// Grade de áreas: a parede inteira ou a tela de um monitor.
     /// </summary>
-    public class MonitorAssignment
+    public interface IGridLayout
     {
-        public string DeviceName { get; set; } = string.Empty;
-        public string Dashboard { get; set; } = string.Empty;
+        int Rows { get; set; }
+        int Columns { get; set; }
+        List<WallTile> Tiles { get; set; }
     }
 
-    public class VideoWallSettings
+    /// <summary>
+    /// Layout de um monitor físico (modo janela por monitor). Um monitor
+    /// pode mostrar um único dashboard (grade 1x1) ou ser dividido em grade,
+    /// por exemplo quando alimenta várias TVs por um splitter.
+    /// </summary>
+    public class MonitorAssignment : IGridLayout
+    {
+        public string DeviceName { get; set; } = string.Empty;
+
+        public int Rows { get; set; } = 1;
+        public int Columns { get; set; } = 1;
+        public List<WallTile> Tiles { get; set; } = new();
+
+        // Formato antigo (v1.1 ou anterior): um dashboard por monitor.
+        // Lido só para migrar para Tiles.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dashboard { get; set; }
+    }
+
+    public class VideoWallSettings : IGridLayout
     {
         public const int MaxSize = 8;
 
@@ -101,19 +121,51 @@ namespace VideoWall3x2
         /// </summary>
         public void Normalize()
         {
-            Rows = Math.Clamp(Rows, 1, MaxSize);
-            Columns = Math.Clamp(Columns, 1, MaxSize);
+            NormalizeGrid(this, Tiles.Count == 0 ? Dashboards : null);
 
-            bool autoAssign = Tiles.Count == 0;
-            var used = new bool[Rows, Columns];
+            foreach (var monitor in Monitors)
+            {
+                // Migra o formato antigo: um dashboard no monitor inteiro
+                if (monitor.Tiles.Count == 0 && !string.IsNullOrEmpty(monitor.Dashboard))
+                {
+                    monitor.Rows = 1;
+                    monitor.Columns = 1;
+                    monitor.Tiles.Add(new WallTile { Dashboard = monitor.Dashboard });
+                }
+
+                monitor.Dashboard = null;
+                NormalizeGrid(monitor, null);
+            }
+        }
+
+        /// <summary>
+        /// Todas as áreas: da grade da parede e das grades dos monitores.
+        /// </summary>
+        public IEnumerable<WallTile> AllTiles()
+        {
+            return Tiles.Concat(Monitors.SelectMany(m => m.Tiles));
+        }
+
+        /// <summary>
+        /// Preenche células livres. Se autoAssign for informado, distribui
+        /// esses dashboards ativos pelas células novas.
+        /// </summary>
+        public static void NormalizeGrid(IGridLayout grid, IList<DashboardConfig>? autoAssign)
+        {
+            grid.Rows = Math.Clamp(grid.Rows, 1, MaxSize);
+            grid.Columns = Math.Clamp(grid.Columns, 1, MaxSize);
+
+            int rows = grid.Rows;
+            int columns = grid.Columns;
+            var used = new bool[rows, columns];
             var valid = new List<WallTile>();
 
-            foreach (var tile in Tiles)
+            foreach (var tile in grid.Tiles)
             {
                 if (tile.Row < 0 || tile.Column < 0 ||
                     tile.RowSpan < 1 || tile.ColumnSpan < 1 ||
-                    tile.Row + tile.RowSpan > Rows ||
-                    tile.Column + tile.ColumnSpan > Columns)
+                    tile.Row + tile.RowSpan > rows ||
+                    tile.Column + tile.ColumnSpan > columns)
                     continue;
 
                 if (Cells(tile).Any(c => used[c.r, c.c]))
@@ -125,12 +177,12 @@ namespace VideoWall3x2
                 valid.Add(tile);
             }
 
-            var enabled = Dashboards.Where(d => d.Enabled).ToList();
+            var enabled = autoAssign?.Where(d => d.Enabled).ToList() ?? new();
             int next = 0;
 
-            for (int r = 0; r < Rows; r++)
+            for (int r = 0; r < rows; r++)
             {
-                for (int c = 0; c < Columns; c++)
+                for (int c = 0; c < columns; c++)
                 {
                     if (used[r, c])
                         continue;
@@ -139,14 +191,14 @@ namespace VideoWall3x2
                     {
                         Row = r,
                         Column = c,
-                        Dashboard = autoAssign && next < enabled.Count
+                        Dashboard = next < enabled.Count
                             ? enabled[next++].Name
                             : string.Empty
                     });
                 }
             }
 
-            Tiles = valid
+            grid.Tiles = valid
                 .OrderBy(t => t.Row)
                 .ThenBy(t => t.Column)
                 .ToList();

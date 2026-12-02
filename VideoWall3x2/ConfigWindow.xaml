@@ -4,9 +4,9 @@
         Title="VideoWall - Configuração"
         Icon="pack://application:,,,/Assets/logo.ico"
         Width="1200"
-        Height="760"
+        Height="860"
         MinWidth="900"
-        MinHeight="560"
+        MinHeight="640"
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
@@ -58,12 +58,6 @@
         <!-- Opções gerais -->
         <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,10">
             <WrapPanel VerticalAlignment="Center">
-                <TextBlock Style="{StaticResource Label}" Text="Monitores (linhas × colunas)" />
-                <ComboBox x:Name="RowsBox" Width="70" SelectionChanged="GridSize_Changed" />
-                <TextBlock Style="{StaticResource Label}" Text="×" Margin="8,0" />
-                <ComboBox x:Name="ColsBox" Width="70" Margin="0,0,28,0"
-                          SelectionChanged="GridSize_Changed" />
-
                 <TextBlock Style="{StaticResource Label}" Text="Atualizar a cada (min)" />
                 <TextBox x:Name="RefreshBox" Width="70" Margin="0,0,28,0" />
 
@@ -129,42 +123,42 @@
                                      Content="Uma janela por monitor" Checked="Mode_Changed" />
                     </StackPanel>
 
-                    <Grid>
-                        <!-- Modo janela por monitor -->
-                        <DockPanel x:Name="MonitorPanel" Visibility="Collapsed">
-                            <StackPanel DockPanel.Dock="Top">
-                                <Button Content="Detectar monitores novamente" HorizontalAlignment="Left"
-                                        Margin="0,0,0,8" Click="DetectMonitors_Click" />
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
-                                           Text="Cada monitor abre uma janela própria em tela cheia com o dashboard escolhido." />
-                            </StackPanel>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel x:Name="MonitorList" />
-                            </ScrollViewer>
-                        </DockPanel>
+                    <!-- Modo janela por monitor: escolhe qual monitor editar -->
+                    <DockPanel x:Name="MonitorPanel" DockPanel.Dock="Top" Visibility="Collapsed"
+                               Margin="0,0,0,12">
+                        <StackPanel DockPanel.Dock="Top">
+                            <Button Content="Detectar monitores novamente" HorizontalAlignment="Left"
+                                    Margin="0,0,0,8" Click="DetectMonitors_Click" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
+                                       Text="Uma janela por monitor. Clique num monitor para editar a grade dele (divida quando ele alimenta várias TVs)." />
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="140">
+                            <StackPanel x:Name="MonitorList" />
+                        </ScrollViewer>
+                    </DockPanel>
 
-                        <!-- Modo grade -->
-                        <DockPanel x:Name="GridPanel">
+                    <!-- Editor de grade: parede inteira ou monitor selecionado -->
+                    <DockPanel x:Name="GridPanel">
                             <StackPanel DockPanel.Dock="Top">
                                 <WrapPanel>
-                                    <Button Content="Um dashboard em todos" Margin="0,0,8,8"
-                                            Click="MergeAll_Click" />
-                                    <Button Content="Um por monitor" Margin="0,0,8,8"
-                                            Click="SplitAll_Click" />
-                                    <Button Content="Mesclar seleção" Margin="0,0,8,8"
-                                            Click="MergeSelected_Click" />
-                                    <Button Content="Separar seleção" Margin="0,0,8,8"
-                                            Click="SplitSelected_Click" />
+                                    <TextBlock x:Name="GridTitle" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,8" />
+                                    <ComboBox x:Name="RowsBox" Width="70" Margin="0,0,0,8" SelectionChanged="GridSize_Changed" />
+                                    <TextBlock Style="{StaticResource Label}" Text="×" Margin="8,0,8,8" />
+                                    <ComboBox x:Name="ColsBox" Width="70" Margin="0,0,0,8" SelectionChanged="GridSize_Changed" />
                                 </WrapPanel>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
-                                           Text="Cada célula é um monitor. Clique para selecionar e use Mesclar para estender um dashboard por vários monitores." />
+                                <WrapPanel>
+                                    <Button Content="Mesclar tudo" Margin="0,0,8,8" Click="MergeAll_Click" />
+                                    <Button Content="Separar tudo" Margin="0,0,8,8" Click="SplitAll_Click" />
+                                    <Button Content="Mesclar seleção" Margin="0,0,8,8" Click="MergeSelected_Click" />
+                                    <Button Content="Separar seleção" Margin="0,0,8,8" Click="SplitSelected_Click" />
+                                </WrapPanel>
+
                             </StackPanel>
 
                             <Border CornerRadius="6" Background="#0B1120" Padding="4">
                                 <Grid x:Name="PreviewGrid" />
                             </Border>
                         </DockPanel>
-                    </Grid>
                 </DockPanel>
             </Border>
         </Grid>
